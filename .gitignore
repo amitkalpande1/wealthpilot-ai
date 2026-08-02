@@ -1,0 +1,31 @@
+# Dependencies & build output
+node_modules/
+dist/
+.next/
+build/
+.output/
+.nitro/
+coverage/
+*.tsbuildinfo
+.turbo/
+generated/
+
+# Environment & secrets — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local runtime state & user data
+uploads/
+prisma/*.db
+.eve/
+.workflow-data/
+backup-*.json
+*.log
+
+# OS / editor / personal tooling
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

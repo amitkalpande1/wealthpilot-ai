@@ -1,0 +1,584 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum Currency {
+  INR
+  AED
+  USD
+}
+
+enum AccountType {
+  SAVINGS
+  CURRENT
+  SALARY
+  NRE
+  NRO
+}
+
+enum InvestmentType {
+  MUTUAL_FUND
+  STOCK
+  ETF
+  GOLD
+  BOND
+  LIQUID_FUND
+  DEBT_FUND
+  PPF
+  EPF
+  NPS
+  FIXED_DEPOSIT
+  RECURRING_DEPOSIT
+  REAL_ESTATE
+}
+
+enum RiskLevel {
+  LOW
+  MODERATE
+  HIGH
+  VERY_HIGH
+}
+
+enum TxnType {
+  BUY
+  SELL
+  DIVIDEND
+  INTEREST
+}
+
+enum GoalType {
+  HOME_PURCHASE
+  CHILD_EDUCATION
+  RETIREMENT
+  VACATION
+  EMERGENCY_FUND
+  VEHICLE
+  WEDDING
+  CUSTOM
+}
+
+enum InsuranceType {
+  HEALTH
+  LIFE
+  TERM
+  VEHICLE
+  HOME
+  TRAVEL
+}
+
+enum PremiumFrequency {
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+  SINGLE
+}
+
+enum LoanType {
+  HOME
+  VEHICLE
+  PERSONAL
+  EDUCATION
+  GOLD_LOAN
+  CREDIT_CARD
+}
+
+enum IncomeType {
+  SALARY
+  BONUS
+  INCREMENT
+  INTEREST
+  DIVIDEND
+  CAPITAL_GAIN
+  RENTAL
+  OTHER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskCategory {
+  INVESTMENT
+  INSURANCE
+  TAX
+  BANKING
+  GOAL
+  DOCUMENT
+  REVIEW
+  GENERAL
+}
+
+enum Recurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum AlertType {
+  SALARY_CREDITED
+  SIP_FAILED
+  SIP_UPCOMING
+  LOW_BALANCE
+  INSURANCE_RENEWAL
+  TAX_DUE
+  EMERGENCY_FUND_LOW
+  FUND_UNDERPERFORMING
+  GOAL_DELAYED
+  BIRTHDAY
+  POLICY_EXPIRY
+  FD_MATURITY
+  INCREMENT_REMINDER
+  OPPORTUNITY
+  TASK_DUE
+  CUSTOM
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  PUSH
+}
+
+enum DocumentType {
+  PAN
+  AADHAAR
+  PASSPORT
+  INSURANCE_POLICY
+  INVESTMENT_STATEMENT
+  SALARY_SLIP
+  FORM_16
+  ITR
+  PROPERTY_PAPER
+  LOAN_PAPER
+  OTHER
+}
+
+enum TaxRegime {
+  OLD
+  NEW
+}
+
+// ─────────────────────────── Core ───────────────────────────
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members    User[]
+  goals      Goal[]
+  challenges ChallengeEntry[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String?
+  googleId     String?   @unique
+  avatarUrl    String?
+  role         Role      @default(MEMBER)
+  familyId     String?
+  family       Family?   @relation(fields: [familyId], references: [id])
+  dateOfBirth  DateTime?
+  phone        String?
+
+  // Profile for planning
+  monthlySalary     Decimal @default(0) @db.Decimal(14, 2)
+  salaryCurrency    Currency @default(INR)
+  annualBonus       Decimal @default(0) @db.Decimal(14, 2)
+  incrementMonth    Int     @default(4) // month of annual increment (1-12)
+  retirementAge     Int     @default(60)
+  currentAge        Int     @default(30)
+  monthlyExpenses   Decimal @default(0) @db.Decimal(14, 2)
+  riskProfile       RiskLevel @default(MODERATE)
+  emergencyFundTarget Decimal @default(0) @db.Decimal(14, 2)
+
+  settings  Json     @default("{}")
+  twoFactorEnabled Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bankAccounts   BankAccount[]
+  investments    Investment[]
+  sips           Sip[]
+  goals          Goal[]
+  insurances     Insurance[]
+  loans          Loan[]
+  incomes        IncomeRecord[]
+  expenses       ExpenseRecord[]
+  taxProfiles    TaxProfile[]
+  tasks          Task[]
+  notifications  Notification[]
+  documents      Document[]
+  snapshots      NetWorthSnapshot[]
+  auditLogs      AuditLog[]
+  sessions       Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ip        String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+}
+
+// ─────────────────────────── Banking ───────────────────────────
+
+model BankAccount {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankName       String
+  accountType    AccountType @default(SAVINGS)
+  accountNumber  String? // masked, last 4 digits only
+  currency       Currency    @default(INR)
+  balance        Decimal     @default(0) @db.Decimal(14, 2)
+  interestRate   Decimal     @default(3.0) @db.Decimal(5, 2)
+  isSalaryAccount Boolean    @default(false)
+  isPrimary      Boolean     @default(false)
+  nominee        String?
+  minBalance     Decimal     @default(0) @db.Decimal(14, 2)
+  interestEarnedFy Decimal   @default(0) @db.Decimal(14, 2)
+  alertsEnabled  Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+// ─────────────────────────── Investments ───────────────────────────
+
+model Investment {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          InvestmentType
+  name          String
+  fundHouse     String?
+  category      String? // e.g. Large Cap, ELSS, Sovereign
+  currency      Currency       @default(INR) // native currency of amounts/NAV (e.g. AED for UAE stocks)
+  units         Decimal        @default(0) @db.Decimal(18, 4)
+  avgBuyPrice   Decimal        @default(0) @db.Decimal(14, 4)
+  currentNav    Decimal        @default(0) @db.Decimal(14, 4)
+  investedAmount Decimal       @default(0) @db.Decimal(14, 2)
+  currentValue  Decimal        @default(0) @db.Decimal(14, 2)
+  risk          RiskLevel      @default(MODERATE)
+  expenseRatio  Decimal?       @db.Decimal(5, 2)
+  interestRate  Decimal?       @db.Decimal(5, 2) // FD/RD/PPF/EPF
+  // Real estate (fractional/strata ownership)
+  areaSqft      Decimal?       @db.Decimal(12, 4)
+  rentalYieldPct Decimal?      @db.Decimal(5, 2)
+  startDate     DateTime?
+  maturityDate  DateTime?
+  targetAllocationPct Decimal? @db.Decimal(5, 2)
+  goalId        String?
+  goal          Goal?          @relation(fields: [goalId], references: [id])
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  transactions InvestmentTxn[]
+  sips         Sip[]
+}
+
+model InvestmentTxn {
+  id           String     @id @default(cuid())
+  investmentId String
+  investment   Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  type         TxnType
+  date         DateTime
+  amount       Decimal    @db.Decimal(14, 2)
+  units        Decimal?   @db.Decimal(18, 4)
+  nav          Decimal?   @db.Decimal(14, 4)
+  createdAt    DateTime   @default(now())
+}
+
+model Sip {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  investmentId String?
+  investment   Investment? @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  name         String
+  amount       Decimal     @db.Decimal(14, 2)
+  currency     Currency    @default(INR)
+  dayOfMonth   Int         @default(5)
+  active       Boolean     @default(true)
+  stepUpPct    Decimal     @default(0) @db.Decimal(5, 2) // annual step-up
+  startDate    DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// ─────────────────────────── Goals ───────────────────────────
+
+model Goal {
+  id                  String   @id @default(cuid())
+  userId              String?
+  user                User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId            String?
+  family              Family?  @relation(fields: [familyId], references: [id])
+  type                GoalType @default(CUSTOM)
+  name                String
+  targetAmount        Decimal  @db.Decimal(14, 2)
+  currentAmount       Decimal  @default(0) @db.Decimal(14, 2)
+  monthlyContribution Decimal  @default(0) @db.Decimal(14, 2)
+  expectedReturnPct   Decimal  @default(10) @db.Decimal(5, 2)
+  targetDate          DateTime
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  investments Investment[]
+}
+
+// ─────────────────────────── Insurance & Loans ───────────────────────────
+
+model Insurance {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type             InsuranceType
+  provider         String
+  policyNumber     String
+  coverageAmount   Decimal          @db.Decimal(14, 2)
+  premium          Decimal          @db.Decimal(14, 2)
+  premiumFrequency PremiumFrequency @default(YEARLY)
+  startDate        DateTime
+  renewalDate      DateTime
+  nominee          String?
+  documentId       String?
+  reminderDays     Int              @default(30)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  claims InsuranceClaim[]
+}
+
+model InsuranceClaim {
+  id          String    @id @default(cuid())
+  insuranceId String
+  insurance   Insurance @relation(fields: [insuranceId], references: [id], onDelete: Cascade)
+  date        DateTime
+  amount      Decimal   @db.Decimal(14, 2)
+  status      String    @default("SETTLED") // FILED | APPROVED | SETTLED | REJECTED
+  description String?
+}
+
+model Loan {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         LoanType
+  lender       String
+  principal    Decimal  @db.Decimal(14, 2)
+  outstanding  Decimal  @db.Decimal(14, 2)
+  emi          Decimal  @default(0) @db.Decimal(14, 2)
+  interestRate Decimal  @db.Decimal(5, 2)
+  startDate    DateTime
+  endDate      DateTime?
+  // Credit card specific
+  creditLimit  Decimal? @db.Decimal(14, 2)
+  billDay      Int?
+  dueDay       Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ─────────────────────────── Cash Flow ───────────────────────────
+
+model IncomeRecord {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        IncomeType @default(SALARY)
+  amount      Decimal    @db.Decimal(14, 2)
+  currency    Currency   @default(INR)
+  date        DateTime
+  description String?
+  taxable     Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+}
+
+model ExpenseRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    String // Housing, Food, Transport, Utilities, Shopping, Health, Education, Entertainment, Other
+  amount      Decimal  @db.Decimal(14, 2)
+  date        DateTime
+  description String?
+  createdAt   DateTime @default(now())
+}
+
+// ─────────────────────────── Tax ───────────────────────────
+
+model TaxProfile {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  financialYear   String // e.g. "2025-26"
+  regime          TaxRegime @default(NEW)
+  grossSalary     Decimal   @default(0) @db.Decimal(14, 2)
+  otherIncome     Decimal   @default(0) @db.Decimal(14, 2)
+  savingsInterest Decimal   @default(0) @db.Decimal(14, 2)
+  capitalGains    Decimal   @default(0) @db.Decimal(14, 2)
+  dividendIncome  Decimal   @default(0) @db.Decimal(14, 2)
+  deductions      Json      @default("{}") // { "80C": 150000, "80D": 25000, ... }
+  taxPaid         Decimal   @default(0) @db.Decimal(14, 2)
+  advanceTaxPaid  Decimal   @default(0) @db.Decimal(14, 2)
+  tdsDeducted     Decimal   @default(0) @db.Decimal(14, 2)
+  refundExpected  Decimal   @default(0) @db.Decimal(14, 2)
+  itrFiled        Boolean   @default(false)
+  itrFiledDate    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, financialYear])
+}
+
+// ─────────────────────────── Tasks ───────────────────────────
+
+model Task {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  category    TaskCategory @default(GENERAL)
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(PENDING)
+  dueDate     DateTime?
+  reminderAt  DateTime?
+  recurrence  Recurrence   @default(NONE)
+  notes       String?
+  aiGenerated Boolean      @default(false)
+  completedAt DateTime?
+
+  parentId String?
+  parent   Task?   @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks Task[]  @relation("Subtasks")
+
+  dependsOnId String?
+  dependsOn   Task?   @relation("Dependencies", fields: [dependsOnId], references: [id])
+  dependents  Task[]  @relation("Dependencies")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────── Notifications ───────────────────────────
+
+model Notification {
+  id           String              @id @default(cuid())
+  userId       String
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         AlertType           @default(CUSTOM)
+  title        String
+  message      String
+  channel      NotificationChannel @default(IN_APP)
+  read         Boolean             @default(false)
+  scheduledFor DateTime?
+  sentAt       DateTime?
+  createdAt    DateTime            @default(now())
+}
+
+// ─────────────────────────── Documents ───────────────────────────
+
+model Document {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  type      DocumentType @default(OTHER)
+  s3Key     String
+  mimeType  String
+  sizeBytes Int
+  version   Int          @default(1)
+  tags      String[]     @default([])
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+// ─────────────────────────── Analytics ───────────────────────────
+
+model NetWorthSnapshot {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  netWorth  Decimal  @db.Decimal(14, 2)
+  breakdown Json     @default("{}") // { cash, mutualFunds, stocks, gold, fd, epf, nps, ppf, insurance, loans }
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+// ─────────────────────────── Community ───────────────────────────
+
+model ChallengeEntry {
+  id        String   @id @default(cuid())
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  challenge String // e.g. SAVINGS_STREAK, INVESTMENT_STREAK
+  streak    Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([familyId, challenge])
+}
+
+// ─────────────────────────── Admin ───────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  meta      Json     @default("{}")
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+/** Conversion rates to the INR reporting currency, editable in Settings. */
+model FxRate {
+  code      Currency @id
+  toInr     Decimal  @db.Decimal(12, 4)
+  updatedAt DateTime @updatedAt
+}
+
+model FeatureFlag {
+  key       String  @id
+  enabled   Boolean @default(false)
+  updatedAt DateTime @updatedAt
+}
